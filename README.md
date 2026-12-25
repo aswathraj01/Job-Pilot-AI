@@ -1,9 +1,9 @@
 # Job-Pilot AI 🚀
 
-> **AI-powered job application tracker** — paste any job URL and our AI extracts every detail, tracks your pipeline, matches your resume, and syncs your Gmail.
+> **AI-powered job application tracker** — collect job opportunities, extract available details with Gemini, track your pipeline, and compare requirements to your résumé. Extraction and match scores are estimates, not employer ATS decisions.
 
-[![Backend CI](https://github.com/yourusername/Job-Pilot-AI/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/yourusername/Job-Pilot-AI/actions/workflows/backend-ci.yml)
-[![Frontend CI](https://github.com/yourusername/Job-Pilot-AI/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/yourusername/Job-Pilot-AI/actions/workflows/frontend-ci.yml)
+[![Backend CI](https://github.com/aswathraj01/Job-Pilot-AI/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/aswathraj01/Job-Pilot-AI/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/aswathraj01/Job-Pilot-AI/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/aswathraj01/Job-Pilot-AI/actions/workflows/frontend-ci.yml)
 
 ---
 
@@ -11,7 +11,7 @@
 
 | Feature | Details |
 |---------|---------|
-| 🤖 **AI Job Extraction** | Paste a URL → Gemini 1.5 Flash extracts title, company, salary, skills, benefits, and more |
+| 🤖 **AI Job Extraction** | Paste a URL → A configured Gemini model extracts available title, company, salary, skills, benefits, and more |
 | 📊 **Pipeline Tracking** | 8-stage status pipeline from Saved → Offer with analytics |
 | 📈 **Analytics Dashboard** | Funnel, timeline chart, top skills demand, company breakdown |
 | 📄 **Resume Matching** | Upload PDF/DOCX → AI scores every job 0–100 with gap analysis |
@@ -33,17 +33,17 @@ Flutter Web → Nginx → FastAPI (Python 3.12)
 
 ---
 
-## 🚀 Quick Start (Docker)
+## 🚀 Setup and development
 
 ### Prerequisites
 - Docker & Docker Compose
 - Google Gemini API key ([get one free](https://makersuite.google.com/app/apikey))
-- Openssl (for RSA key generation)
+- OpenSSL (for RSA key generation)
 
 ### 1. Clone & Configure
 
 ```bash
-git clone https://github.com/yourusername/Job-Pilot-AI.git
+git clone https://github.com/aswathraj01/Job-Pilot-AI.git
 cd Job-Pilot-AI
 cp backend/.env.example backend/.env
 ```
@@ -62,21 +62,17 @@ openssl genrsa -out backend/keys/private.pem 2048
 openssl rsa -in backend/keys/private.pem -pubout -out backend/keys/public.pem
 ```
 
-### 3. Start All Services
+### 3. Choose your runtime
 
-```bash
-cd docker
-docker compose up -d
+The Docker Compose configuration is an **unfinished deployment example**: its relative backend paths need adjustment for the `docker/` directory, and its frontend volume needs a Flutter web build. Do not treat it as a verified one-command install. The deployment script also targets external cloud services and is not needed for local testing.
 
-# Run migrations
-docker compose run --rm migrate
-```
+For local development use PostgreSQL and Redis instances you control, set `DATABASE_URL` to a local PostgreSQL URL (asyncpg driver) and set the Redis/Celery URLs in `backend/.env`. Replace all example credentials and never commit the environment file or RSA keys. Gmail and SMTP integrations are optional; do not connect real accounts until you intend to use them.
 
-### 4. Access the App
+### 4. Service ports (when running)
 
 | Service | URL |
 |---------|-----|
-| **Flutter Web** | http://localhost:3000 |
+| **Flutter Web (Docker configuration)** | http://localhost:3000 |
 | **API Docs** | http://localhost:8000/api/docs |
 | **Flower (Celery Monitor)** | http://localhost:5555 |
 
@@ -90,10 +86,12 @@ docker compose run --rm migrate
 cd backend
 python -m venv venv
 source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt aiosqlite
 playwright install chromium
 
-# Start services (PostgreSQL + Redis required)
+# Start PostgreSQL and Redis first, then apply migrations
+# Export DATABASE_URL from your local configuration before running Alembic.
+alembic upgrade head
 uvicorn app.main:app --reload
 
 # Run Celery worker (separate terminal)
@@ -129,10 +127,10 @@ Job-Pilot-AI/
 │   │   ├── api/               # Route handlers (auth, jobs, analytics, resume, email)
 │   │   ├── core/              # Config, security, logging, WebSocket manager
 │   │   ├── db/                # SQLAlchemy models + session
-│   │   ├── migrations/        # Alembic migrations
 │   │   ├── schemas/           # Pydantic v2 request/response models
 │   │   ├── services/          # Business logic (scraper, extractor, matcher, analytics, email)
 │   │   └── tasks/             # Celery async tasks (job processing, reminders, email sync)
+│   ├── migrations/            # Alembic migrations
 │   └── tests/                 # pytest test suite
 │
 ├── frontend/                   # Flutter Web
@@ -182,12 +180,12 @@ Full interactive docs at: `http://localhost:8000/api/docs`
 # Backend (≥70% coverage required)
 cd backend && pytest --cov=app --cov-report=term-missing -v
 
-# Frontend
-cd frontend && flutter test
+# Focused backend extraction tests (uses mocked provider calls)
+# From backend/ with dependencies installed:
+GOOGLE_API_KEY=synthetic-test-key python -m pytest --noconftest -o addopts='' tests/test_extractor.py -q
 
-# Integration
-cd docker && docker compose up -d
-cd backend && pytest tests/integration/ -v
+# Frontend: run from frontend/ after Flutter platform scaffolding is available
+flutter analyze
 ```
 
 ---
@@ -198,7 +196,7 @@ See `backend/.env.example` for the full reference. Key variables:
 
 | Variable | Description |
 |----------|-------------|
-| `GOOGLE_API_KEY` | Gemini 1.5 Flash API key |
+| `GOOGLE_API_KEY` | Gemini API key |
 | `DATABASE_URL` | PostgreSQL async connection string |
 | `REDIS_URL` | Redis connection URL |
 | `JWT_PRIVATE_KEY_PATH` | Path to RSA private key (.pem) |
@@ -209,7 +207,7 @@ See `backend/.env.example` for the full reference. Key variables:
 
 ## 📜 License
 
-MIT License — see [LICENSE](LICENSE)
+No license file is currently included. Contact the repository owner before redistribution or reuse.
 
 ---
 
