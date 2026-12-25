@@ -8,7 +8,6 @@ import asyncio
 from datetime import UTC, datetime
 
 from celery import Task
-from sqlalchemy import select
 
 from app.core.logging import get_logger
 from app.db.models import Job, JobDetails, JobStatus
@@ -118,7 +117,8 @@ def process_job_url(self: Task, job_id: str, url: str, user_id: str) -> dict:
         details.application_url = extracted.get("application_url")
         details.source_platform = extracted.get("source_platform")
         details.job_id_on_platform = extracted.get("job_id_on_platform")
-        details.raw_llm_response = {"raw": extracted.get("_raw_response")}
+        # Keep structured values, not arbitrary provider output.
+        details.raw_llm_response = None
         details.extraction_confidence = confidence
         details.extracted_at = datetime.now(UTC)
 
@@ -129,12 +129,18 @@ def process_job_url(self: Task, job_id: str, url: str, user_id: str) -> dict:
         logger.info("job_saved", job_id=job_id)
 
         # ── Step 4: Done ──────────────────────────────────────────────
+        if confidence == 0.0:
+            _publish_status(
+                job_id, "failed", "No job details extracted; review the saved job manually.",
+                progress=100,
+            )
+            return {"status": "failed", "job_id": job_id, "confidence": confidence}
         _publish_status(job_id, "done", "Job details extracted successfully!", progress=100)
         return {"status": "done", "job_id": job_id, "confidence": confidence}
 
     except Exception as exc:
         db.rollback()
-        logger.error("job_processing_failed", job_id=job_id, error=str(exc))
+        logger.error("job_processing_failed", job_id=job_id, error_type=type(exc).__name__)
 
         # Mark job as failed in DB
         try:
@@ -145,7 +151,9 @@ def process_job_url(self: Task, job_id: str, url: str, user_id: str) -> dict:
         except Exception:
             pass
 
-        _publish_status(job_id, "failed", f"Processing failed: {str(exc)[:200]}", progress=0)
+        _publish_status(
+            job_id, "failed", "Processing failed; review the saved job manually.", progress=0,
+        )
         raise
 
     finally:
