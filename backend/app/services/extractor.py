@@ -115,9 +115,11 @@ async def extract_job_details(text: str, url: str) -> dict[str, Any]:
     cleaned = _clean_llm_json(raw_output)
 
     try:
-        extracted: dict[str, Any] = json.loads(cleaned)
-    except json.JSONDecodeError as e:
-        logger.error("llm_json_parse_error", raw=raw_output[:500], error=str(e))
+        extracted = json.loads(cleaned)
+        if not isinstance(extracted, dict):
+            raise ValueError("Expected a JSON object")
+    except ValueError as e:
+        logger.error("llm_json_parse_error", error=str(e))
         # Return a null-filled dict rather than crashing
         extracted = {k: None for k in EXTRACTION_SCHEMA}
 
