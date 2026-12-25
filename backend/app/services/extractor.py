@@ -139,5 +139,15 @@ def calculate_confidence(extracted: dict[str, Any]) -> float:
     Score 0.0–1.0.
     """
     key_fields = ["title", "company", "location", "job_type", "skills_required", "description_summary"]
-    filled = sum(1 for k in key_fields if extracted.get(k) is not None)
+    # Empty strings and lists do not represent extracted detail.
+    filled = sum(
+        1
+        for key in key_fields
+        if (
+            isinstance(extracted.get(key), str) and extracted[key].strip()
+            or key == "skills_required"
+            and isinstance(extracted.get(key), list)
+            and any(isinstance(skill, str) and skill.strip() for skill in extracted[key])
+        )
+    )
     return round(filled / len(key_fields), 2)
