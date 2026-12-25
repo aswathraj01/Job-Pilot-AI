@@ -174,6 +174,12 @@ Full interactive docs at: `http://localhost:8000/api/docs`
 
 ---
 
+## 🧭 Extraction outcomes
+
+- A saved job with extractable fields completes normally. Confidence is a heuristic fraction of populated key fields, not an accuracy guarantee.
+- With zero extractable key fields, the job and source text remain saved for manual review; the worker reports extraction failure rather than success.
+- Raw model responses are not written to job details by the worker; status messages omit provider error text. This does not remove records saved by previous versions.
+
 ## 🧪 Testing
 
 ```bash
@@ -182,7 +188,7 @@ cd backend && pytest --cov=app --cov-report=term-missing -v
 
 # Focused backend extraction tests (uses mocked provider calls)
 # From backend/ with dependencies installed:
-GOOGLE_API_KEY=synthetic-test-key python -m pytest --noconftest -o addopts='' tests/test_extractor.py -q
+GOOGLE_API_KEY=synthetic-test-key python -m pytest --noconftest -o addopts='' tests/test_extractor.py tests/test_job_tasks.py -q
 
 # Frontend: run from frontend/ after Flutter platform scaffolding is available
 flutter analyze
