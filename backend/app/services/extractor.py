@@ -115,9 +115,11 @@ async def extract_job_details(text: str, url: str) -> dict[str, Any]:
     cleaned = _clean_llm_json(raw_output)
 
     try:
-        extracted: dict[str, Any] = json.loads(cleaned)
-    except json.JSONDecodeError as e:
-        logger.error("llm_json_parse_error", raw=raw_output[:500], error=str(e))
+        extracted = json.loads(cleaned)
+        if not isinstance(extracted, dict):
+            raise ValueError("Expected a JSON object")
+    except ValueError as e:
+        logger.error("llm_json_parse_error", error=str(e))
         # Return a null-filled dict rather than crashing
         extracted = {k: None for k in EXTRACTION_SCHEMA}
 
@@ -137,5 +139,15 @@ def calculate_confidence(extracted: dict[str, Any]) -> float:
     Score 0.0–1.0.
     """
     key_fields = ["title", "company", "location", "job_type", "skills_required", "description_summary"]
-    filled = sum(1 for k in key_fields if extracted.get(k) is not None)
+    # Empty strings and lists do not represent extracted detail.
+    filled = sum(
+        1
+        for key in key_fields
+        if (
+            isinstance(extracted.get(key), str) and extracted[key].strip()
+            or key == "skills_required"
+            and isinstance(extracted.get(key), list)
+            and any(isinstance(skill, str) and skill.strip() for skill in extracted[key])
+        )
+    )
     return round(filled / len(key_fields), 2)

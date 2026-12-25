@@ -82,3 +82,18 @@ def test_confidence_score_empty() -> None:
     extracted = {k: None for k in ["title", "company", "location", "job_type", "skills_required", "description_summary"]}
     score = calculate_confidence(extracted)
     assert score == 0.0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raw", ["null", "[]", "42", '"text"', "true", '```json\n[]\n```'])
+async def test_extract_handles_non_object_json(raw: str) -> None:
+    with patch("app.services.extractor.genai") as mock_genai:
+        mock_model = MagicMock()
+        mock_model.generate_content_async = AsyncMock(return_value=MagicMock(text=raw))
+        mock_genai.GenerativeModel.return_value = mock_model
+        result = await extract_job_details("Synthetic text", "https://example.com/job")
+
+    from app.services.extractor import EXTRACTION_SCHEMA
+    assert all(result[key] is None for key in EXTRACTION_SCHEMA)
+    assert result["_raw_response"] == raw
+    assert calculate_confidence(result) == 0.0
